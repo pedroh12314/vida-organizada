@@ -69,5 +69,54 @@ export function useTransactions(visibility: "self" | "all" = "all") {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["transactions"] }),
   })
 
-  return { ...query, create, remove }
+  const update = useMutation({
+    mutationFn: async (input: {
+      id: string
+      patch: Partial<{
+        category: string
+        description: string | null
+        payment_method: string | null
+        amount: number
+        date: string
+      }>
+    }) => {
+      const { error } = await supabase
+        .from("transactions")
+        .update(input.patch)
+        .eq("id", input.id)
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["transactions"] }),
+  })
+
+  const createMany = useMutation({
+    mutationFn: async (
+      inputs: Array<{
+        type: TransactionType
+        amount: number
+        category: string
+        description?: string | null
+        payment_method?: string | null
+        date: string
+      }>
+    ) => {
+      if (inputs.length === 0) return 0
+      const rows = inputs.map((input) => ({
+        user_id: user!.id,
+        group_id: activeGroup?.id ?? null,
+        type: input.type,
+        amount: input.amount,
+        category: input.category,
+        description: input.description ?? null,
+        payment_method: input.payment_method ?? null,
+        date: input.date,
+      }))
+      const { error } = await supabase.from("transactions").insert(rows)
+      if (error) throw error
+      return rows.length
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["transactions"] }),
+  })
+
+  return { ...query, create, createMany, update, remove }
 }
